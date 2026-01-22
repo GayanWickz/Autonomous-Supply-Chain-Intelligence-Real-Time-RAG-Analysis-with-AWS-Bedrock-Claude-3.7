@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Supply Chain AI Agent | Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom scrollbar for a clean look */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        .loading-shimmer {
+            background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
+            background-size: 200% 100%;
+            animation: shimmer 1.5s infinite;
+        }
+        @keyframes shimmer {
+            0% { background-position: -200% 0; }
+            100% { background-position: 200% 0; }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 font-sans leading-relaxed">
+
+    <nav class="bg-slate-900 text-white p-4 shadow-lg mb-8">
+        <div class="max-w-6xl mx-auto flex justify-between items-center">
+            <div class="flex items-center space-x-3">
+                <div class="bg-blue-600 p-2 rounded-lg">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+                    </svg>
+                </div>
+                <span class="text-xl font-bold tracking-tight">SupplyChain <span class="text-blue-400">Agent</span></span>
+            </div>
+            <div class="text-sm text-slate-400 uppercase tracking-widest font-semibold">Live Deployment</div>
+        </div>
+    </nav>
+
+    <main class="max-w-6xl mx-auto px-4">
+        
+        <section class="mb-12 text-center">
+            <h2 class="text-3xl font-extrabold text-slate-800 mb-4">Inventory Intelligence</h2>
+            <p class="text-slate-600 mb-8">Ask the AI Agent anything about your supply chain data from S3.</p>
+            
+            <div class="flex flex-col md:flex-row gap-3 max-w-3xl mx-auto">
+                <input id="questionInput" type="text" 
+                       placeholder="e.g., Which products have stock under 15 and high lead times?" 
+                       class="flex-1 p-4 rounded-xl border border-slate-300 shadow-sm focus:ring-2 focus:ring-blue-500 focus:outline-none text-lg">
+                <button onclick="askAgent()" id="btn" 
+                        class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 px-8 rounded-xl transition duration-200 flex items-center justify-center space-x-2">
+                    <span id="btnText">Ask Agent</span>
+                    <svg id="loader" class="hidden animate-spin h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                </button>
+            </div>
+        </section>
+
+        <div id="resultView" class="hidden space-y-8 pb-20">
+            
+            <div class="bg-blue-600 rounded-2xl p-6 text-white shadow-xl flex items-start space-x-4">
+                <div class="bg-blue-500 p-3 rounded-full">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                </div>
+                <div>
+                    <h3 class="text-lg font-bold opacity-80 uppercase tracking-wider mb-1">Executive Summary</h3>
+                    <p id="summaryText" class="text-xl font-medium"></p>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                <table class="w-full text-left">
+                    <thead class="bg-slate-50 border-b border-slate-200">
+                        <tr>
+                            <th class="p-5 text-slate-500 font-bold uppercase text-xs">SKU Identifier</th>
+                            <th class="p-5 text-slate-500 font-bold uppercase text-xs">Stock Level</th>
+                            <th class="p-5 text-slate-500 font-bold uppercase text-xs">AI Risk Assessment</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody">
+                        </tbody>
+                </table>
+            </div>
+
+            <div class="bg-slate-800 rounded-2xl p-8 text-slate-200 shadow-lg">
+                <h4 class="text-blue-400 font-bold uppercase text-sm mb-3">Analyst Conclusion</h4>
+                <p id="conclusionText" class="leading-relaxed text-lg"></p>
+            </div>
+
+        </div>
+
+        <div id="placeholder" class="text-center py-20 border-2 border-dashed border-slate-300 rounded-3xl">
+            <div class="text-slate-400 mb-2">No data retrieved yet.</div>
+            <p class="text-slate-500">Submit a query above to analyze your supply chain.</p>
+        </div>
+    </main>
+
+    <script>
+        // REPLACE WITH YOUR URL
+        const LAMBDA_URL = ' ';
+async function askAgent() {
+    const question = document.getElementById('questionInput').value;
+    const btnText = document.getElementById('btnText');
+    const loader = document.getElementById('loader');
+    const resultView = document.getElementById('resultView');
+    const placeholder = document.getElementById('placeholder');
+    const tableHead = document.querySelector('thead');
+    const tableBody = document.getElementById('tableBody');
+
+    if (!question) {
+        alert("Please enter a question.");
+        return;
+    }
+
+    // --- UI SETUP: LOADING STATE ---
+    btnText.innerText = "Analyzing...";
+    loader.classList.remove('hidden');
+    document.getElementById('btn').disabled = true;
+
+    try {
+        const response = await fetch(LAMBDA_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ "question": question })
+        });
+
+        if (!response.ok) throw new Error("Network response was not ok");
+
+        const data = await response.json();
+        
+        // --- DATA EXTRACTION & CLEANING ---
+        // 1. Get object from Lambda body
+        let result = typeof data.body === 'string' ? JSON.parse(data.body) : data;
+
+        // 2. Extract from "raw_response" if present
+        if (result.raw_response) {
+            result = result.raw_response;
+        }
+
+        // 3. Clean Markdown tags (```json) if AI added them
+        if (typeof result === 'string') {
+            const cleanStr = result.replace(/```json|```/g, "").trim();
+            result = JSON.parse(cleanStr);
+        }
+
+        // --- DYNAMIC UI UPDATES ---
+        document.getElementById('summaryText').innerText = result.answer_summary || "Analysis Complete";
+        document.getElementById('conclusionText').innerText = result.conclusion || "No further notes.";
+
+        const list = result.detailed_list || result.products || [];
+        tableBody.innerHTML = ''; 
+
+        if (list.length === 0) {
+            tableHead.innerHTML = '';
+            tableBody.innerHTML = '<tr><td colspan="10" class="p-10 text-center text-slate-400 text-lg italic">The agent found no specific data items for this query.</td></tr>';
+        } else {
+            // --- DYNAMIC HEADER LOGIC ---
+            // Extract keys from the first item to create headers
+            const keys = Object.keys(list[0]);
+            
+            tableHead.innerHTML = `
+                <tr class="bg-slate-100 border-b border-slate-200">
+                    ${keys.map(key => `
+                        <th class="p-5 text-slate-600 font-bold uppercase text-xs tracking-widest text-left">
+                            ${key.replace(/_/g, ' ')}
+                        </th>
+                    `).join('')}
+                </tr>
+            `;
+
+            // --- DYNAMIC ROW LOGIC ---
+            list.forEach(item => {
+                const row = `
+                    <tr class="border-t border-slate-100 hover:bg-blue-50/30 transition duration-150">
+                        ${keys.map(key => {
+                            let value = item[key] ?? '—';
+                            
+                            // Special styling for Stock or Numbers
+                            if (key.toLowerCase().includes('stock') || key.toLowerCase() === 'quantity') {
+                                const stockVal = parseInt(value);
+                                const badgeClass = stockVal === 0 ? 'bg-red-100 text-red-700' : (stockVal < 15 ? 'bg-orange-100 text-orange-700' : 'bg-emerald-100 text-emerald-700');
+                                return `<td class="p-5 font-bold"><span class="px-3 py-1 rounded-md ${badgeClass}">${value}</span></td>`;
+                            }
+                            
+                            // Styling for SKU
+                            if (key.toLowerCase() === 'sku') {
+                                return `<td class="p-5 font-mono font-bold text-blue-700">${value}</td>`;
+                            }
+
+                            return `<td class="p-5 text-slate-700 text-sm">${value}</td>`;
+                        }).join('')}
+                    </tr>
+                `;
+                tableBody.innerHTML += row;
+            });
+        }
+
+        // Final UI Transition
+        resultView.classList.remove('hidden');
+        placeholder.classList.add('hidden');
+
+    } catch (error) {
+        console.error("Agent Error:", error);
+        alert("Failed to parse agent response. Check browser console for details.");
+    } finally {
+        btnText.innerText = "Ask Agent";
+        loader.classList.add('hidden');
+        document.getElementById('btn').disabled = false;
+    }
+}
+    </script>
+</body>
+</html>
